@@ -1,0 +1,32 @@
+[package]
+name = "buildozer-common"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+# The host<->worker wire format lives here so the two ends cannot disagree about
+# it. That is also why the bootstrap depends on this crate: duplicating the
+# message structs would let them drift silently.
+serde_json = { workspace = true }
+
+# Also the code both injected DLLs share (`image`, `iat`) and the client side of
+# `buildozer serve` (`client`), used by the host, by the hook `buildozer ninja`
+# loads into ninja and by the worker. Raw declarations only, as in the bootstrap.
+[dependencies.windows-sys]
+workspace = true
+features = [
+    "Win32_Foundation",
+    "Win32_System_Memory",             # iat: VirtualProtect
+    "Win32_System_Diagnostics_Debug",  # iat: FlushInstructionCache
+    "Win32_System_Threading",          # iat: GetCurrentProcess; client: events, waits
+    "Win32_System_LibraryLoader",      # image: GetModuleHandleW
+    "Win32_Storage_FileSystem",        # client: CreateFileW, ReadFile, WriteFile
+    "Win32_Security",                  # client: the pipe owner check
+    "Win32_Security_Authorization",    # client: GetSecurityInfo
+    "Win32_System_Pipes",              # client: WaitNamedPipeW
+    "Win32_System_IO",                 # client: overlapped I/O
+    "Win32_System_Environment",        # client: GetEnvironmentStringsW
+]

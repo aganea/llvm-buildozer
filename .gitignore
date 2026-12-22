@@ -1,0 +1,5 @@
+/target
+__pycache__/
+/.scratch
+# The cache `detect` and `serve` write beside an image.
+*.rvacache.json

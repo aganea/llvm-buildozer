@@ -1,0 +1,35 @@
+[package]
+name = "buildozer-ninja-hook"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# Loaded into ninja.exe by `buildozer ninja`, as a DLL.
+crate-type = ["cdylib"]
+
+[dependencies]
+# The import-table patch, the client side of `buildozer serve`'s protocol, the
+# command-line split and the configuration this DLL is handed: all shared, so that
+# none of them is a copy that can drift.
+buildozer-common = { path = "../common" }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+serde = { workspace = true }
+
+[dependencies.windows-sys]
+workspace = true
+features = [
+    "Win32_Foundation",
+    "Win32_Security",                  # SECURITY_ATTRIBUTES, in CreateProcess's signature
+    "Win32_System_Threading",          # CreateProcessW, events, the handle-list attribute
+    "Win32_System_Console",            # GenerateConsoleCtrlEvent
+    "Win32_System_Environment",        # GetCurrentDirectoryW, SetEnvironmentVariableW
+    "Win32_System_LibraryLoader",      # DisableThreadLibraryCalls
+    "Win32_Storage_FileSystem",        # CreateFileW, WriteFile (the per-process log)
+    "Win32_Globalization",             # MultiByteToWideChar: ninja's command lines are ANSI
+    "Win32_System_IO",                 # OVERLAPPED, in WriteFile's signature
+    "Win32_System_SystemInformation",  # GetSystemDirectoryW: which cmd.exe is the system's
+]

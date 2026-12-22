@@ -1,0 +1,42 @@
+[package]
+name = "buildozer-bootstrap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# Injected into each warm worker process as a DLL.
+crate-type = ["cdylib"]
+
+[dependencies]
+# The wire protocol and the environment-variable names, shared with the host so the
+# two ends cannot drift apart. Reachable on the `DllMain` path: `const &str`s, which
+# emit neither code nor an initializer, and its `image` and `iat` modules (shared
+# with the ninja hook), which are allocation-free Win32 only.
+buildozer-common = { path = "../common" }
+
+# Win32 only, and the list stays bare for a reason that is about *timing*, not
+# taste: `DllMain` runs under the loader lock in a process whose own (static) CRT
+# has not initialized yet, so nothing on that path may allocate, format, or depend
+# on an initializer having run. The serve loop runs much later, on the target's own
+# thread once its C runtime has initialized, and is free to use `std`.
+[dependencies.windows-sys]
+workspace = true
+features = [
+    "Win32_Foundation",
+    "Win32_System_Memory",             # VirtualProtect, VirtualQuery
+    "Win32_System_LibraryLoader",      # GetModuleHandleW (observed image base)
+    "Win32_System_Environment",        # GetEnvironmentVariableW (host handshake)
+    "Win32_System_Diagnostics_Debug",  # FlushInstructionCache, SetUnhandledExceptionFilter
+    "Win32_System_Kernel",             # gates EXCEPTION_POINTERS + the filter typedef
+    "Win32_System_Threading",          # GetCurrentProcess, GetProcessId
+    "Win32_System_Performance",        # QueryPerformanceCounter (per-job timing)
+    "Win32_System_WindowsProgramming", # QueryThreadCycleTime (the reset's phases)
+    "Win32_System_ProcessStatus",      # K32GetProcessMemoryInfo (the reset's page faults)
+    "Win32_Storage_FileSystem",        # WriteFile (CRT-free logging, C stdout's flush)
+    "Win32_System_IO",                 # OVERLAPPED, in WriteFile's signature
+    "Win32_System_Console",            # GetStdHandle, GetConsoleMode
+    "Win32_Globalization",             # WideCharToMultiByte (a streamed job's narrow environ)
+    "Win32_Security",                  # gates CreateFileW (identity, handle tests)
+]

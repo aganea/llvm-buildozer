@@ -1,0 +1,32 @@
+# llvm-buildozer 2.0
+[workspace]
+resolver = "2"
+members = [
+    "crates/common",
+    "crates/host",
+    "crates/bootstrap",
+    "crates/ninjahook",
+]
+
+# Keeps unmodified LLVM tools resident as warm workers, each a process of its own
+# that is reset between jobs. See docs/design.md.
+[workspace.package]
+version = "2.0.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0 WITH LLVM-exception"
+repository = "https://github.com/aganea/llvm-buildozer"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+blake3 = "1"
+anyhow = "1"
+# Raw Win32 declarations only — no runtime, no static initializers, which matters
+# for the bootstrap cdylib: its DllMain runs under the loader lock in a process
+# whose own (static) CRT has not been initialized yet.
+windows-sys = "0.101"
+
+# Release-ish defaults for the host tool so measurements aren't debug-skewed.
+[profile.release]
+lto = "thin"

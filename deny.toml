@@ -1,0 +1,33 @@
+# cargo-deny: `cargo deny check`. See https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+# The only platform the crates build for: dependencies of others are not checked.
+targets = ["x86_64-pc-windows-msvc"]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+unmaintained = "all"
+unsound = "all"
+
+[licenses]
+version = 2
+# What the dependencies are under today. A new license is a decision to make here.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "Unicode-3.0",
+]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+# The workspace's own crates depend on each other by path, without a version.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

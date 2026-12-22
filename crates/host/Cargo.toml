@@ -1,0 +1,40 @@
+[package]
+name = "buildozer-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "buildozer"
+path = "src/main.rs"
+
+[dependencies]
+buildozer-common = { path = "../common" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+blake3 = { workspace = true }
+anyhow = { workspace = true }
+
+# The warm-worker path needs CREATE_SUSPENDED plus the *thread* handle to resume,
+# and std::process::Command hands back only the process handle — so the spawn is
+# a hand-rolled CreateProcessW.
+[dependencies.windows-sys]
+workspace = true
+features = [
+    "Win32_Foundation",
+    "Win32_Security",                  # SECURITY_ATTRIBUTES, in both signatures below
+    "Win32_System_Threading",          # CreateProcessW, ResumeThread, CreateRemoteThread
+    "Win32_System_Memory",             # VirtualAllocEx / VirtualFreeEx
+    "Win32_System_Diagnostics_Debug",  # WriteProcessMemory
+    "Win32_System_LibraryLoader",      # GetModuleHandleW / GetProcAddress
+    "Win32_System_Pipes",              # CreatePipe, for the job protocol
+    "Win32_Storage_FileSystem",        # ReadFile / WriteFile on the serve pipe
+    "Win32_System_ProcessStatus",      # GetProcessMemoryInfo, for serve --status
+    "Win32_System_IO",                 # overlapped I/O on the serve pipe
+    "Win32_Security_Authorization",    # the serve pipe's security descriptor and owner check
+    "Win32_System_JobObjects",         # serve: workers die with the server
+    "Win32_System_Console",            # run: GetStdHandle, GetConsoleMode
+    "Win32_System_Performance",        # serve --timing: QueryPerformanceCounter
+    "Win32_System_Registry",           # ninja: cmd.exe's AutoRun and EnableExtensions
+]
