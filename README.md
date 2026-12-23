@@ -155,7 +155,11 @@ the floor: a system where starting a process is cheap, which Windows is unlikely
 - A build of `opt` from a clean tree (1,949 steps), plain ninja against `buildozer ninja`:
   241 s against 104 s compiled with `/Od`, 326 s against 132 s with `/O2`. The files written
   are the same, except four objects that the assembler stamps with the time and the library
-  that holds them. Not yet timed on other machines.
+  that holds them. Not yet timed on other machines. A gain of this size is particular to
+  machine one, whose antivirus can delay every process that ninja starts, while
+  `buildozer ninja` starts almost none. Against a launcher that is not delayed, warm workers
+  saved about 5% on compiles, so a build on a machine without such a delay may gain no more
+  than that ([design document](docs/design.md#7-measured-results)).
 - On machine one and on machine two (a 32-core Threadripper PRO 3975WX with other security
   software), no test of the llvm, clang and lld suites changed its result between cold and
   warm.

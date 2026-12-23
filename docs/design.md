@@ -24,9 +24,11 @@ On Windows, starting a process is expensive, and an LLVM tool pays more than mos
 before `main` runs: the image is mapped and relocated, its imports are bound, the C
 runtime initializes, and the static constructors register targets, passes and command-line
 options. A lit test suite starts hundreds of thousands of short tool processes, and for
-most of them this start-up cost is most of the work. A build pays it once per command too.
-A compile runs for seconds, so its start-up is a small part of it, yet the builds measured
-took less than half the time with warm workers ([section 7](#7-measured-results)).
+most of them this start-up cost is most of the work. A build pays it once per command too,
+but a compile runs for seconds, so its start-up is a small part of it: on compiles alone,
+warm workers saved about 5%. The builds measured took less than half the time with
+`buildozer ninja` all the same. Where that was looked into, the cause was a delay that the
+machine's antivirus adds to every process ninja starts ([section 7](#7-measured-results)).
 
 llvm-buildozer removes that cost by keeping tools resident. It starts a tool once, stops it
 just before `main` would run, and from then on calls `main` again for every command that
@@ -888,8 +890,47 @@ holds them. Not yet timed on machine two.
 
 The start-up of the tools does not account for this gain. `clang-cl --version` takes 38 ms
 from start to exit alone and 120 ms with 32 starting at once, which for 1,949 processes is a
-few seconds of a build on machine one. The cold builds have not been profiled, so what a
-cold compile pays beyond its start-up, and a warm one does not, is not known.
+few seconds of a build on machine one.
+
+**Why a build can gain that much on machine one.** Its antivirus delays the processes that
+ninja starts. This was measured on 689 Chromium compiles whose files were outside the folder
+excluded from scanning, 24 at a time. Two traces taken during such a build show the
+antivirus's process-creation callback making one blocking request per command-line argument
+of the new process, about 340 for such a compile, to six threads of its own, each bound to
+one processor, where a request can wait behind a compiler. That came to 0.6 to 0.7 s per
+process when the parent was `ninja.exe` (a signed one or not) or `buildozer.exe`, against
+about 20 ms when the parent was `python.exe`, for which the callback made no such request.
+Why the parents are treated differently is not known. Ninja starts every command from one
+thread, so with that delay only 7 or 8 of the 24 compiles were alive at once.
+`buildozer ninja` answers ninja's `CreateProcessA` without starting a process, so a warm
+command is not delayed, and the server starts only its workers.
+
+| The 689 compiles, started by | Time |
+|---|---:|
+| plain ninja | 425 s |
+| a Python script, one process per compile | 174 to 176 s |
+| warm workers | 165 to 167 s |
+
+Against a launcher that is not delayed, warm workers saved about 5% on these compiles. The
+rest of what `buildozer ninja` gains in such a build is the delay it avoids. Plain ninja loses
+most of the delay in two other ways: 160 of those compiles took 87 s as they are, 45 to 49 s
+with each command's arguments in a response file, and 47 to 50 s with ninja started at
+below-normal priority, against 46 s from the Python script.
+
+The delay depends on where the files are. With compiler, sources and objects all inside the
+excluded folder, 160 LLVM compiles took the same time from ninja and from the Python script
+(32 to 34 s against 31 to 32 s); with only the objects written outside it, 49 s against 31 s.
+Which case the `opt` builds above were in was not recorded: a gain of their size is what the
+delay produces, and warm workers alone do not.
+
+A full Windows release build of LLVM on machine one (two stages, ThinLTO and PGO, with the
+test suites) showed the delayed pattern. Sampled every 15 s, the compile phases used 18% to
+28% of the processors under plain ninja and 61% to 100% under `buildozer ninja`, while
+`check-llvm`, whose commands lit starts from Python, used 91% without buildozer. The build
+took 20,015 s and 19,187 s with plain ninja (two runs) and 12,634 s with `buildozer ninja`
+(one run): its first-stage configure and build went from 1,965 s to 599 s, and its first
+`check-llvm` from 378 s to 143 s. Which exclusions were in effect during those runs was not
+checked.
 
 **`buildozer run` as CMake's compiler launcher** (not recommended): ninja building seven LLVM
 libraries, 778 objects, `/O2` and `/Od`. On machine one it took 0.79 to 0.85 of the
@@ -939,10 +980,11 @@ What stays cold today, and why:
   30 s.
 - **Memory.** Every worker is a process of its tool, with its own memory. On a 32-processor
   machine, a lit run keeps up to 64 workers by default.
-- **Build gains are measured on machine one only.** What makes a cold build that much
-  slower there is not known (section 7), so the gain on another machine, or under other
-  security software, cannot be predicted from it. `buildozer run` as a launcher was slower
-  than no launcher on machine two.
+- **Build gains depend on the machine.** On machine one, most of what `buildozer ninja`
+  gains in a build is a delay that its antivirus adds to the processes ninja starts; warm
+  workers themselves saved about 5% on compiles (section 7). `buildozer ninja` has not been
+  timed on machine two, or on any machine without such a delay, where a build may gain no
+  more than that. `buildozer run` as a launcher was slower than no launcher on machine two.
 
 ## 9. Tried and not kept
 
@@ -1105,9 +1147,9 @@ security products only. Signed releases, and tests under more products, are open
 
 `buildozer run` as a launcher was faster than no launcher on machine one and clearly slower
 on machine two. `buildozer ninja` should be timed on machine two and on more machines before
-its build gains are relied on. A profile of a cold build should come with it: the
-start-up of the tools accounts for a few seconds of what `buildozer ninja` saves (section 7),
-and the rest is unexplained.
+its build gains are relied on: on machine one, most of the gain is a delay that the antivirus
+adds to the processes ninja starts (section 7). The measurement to make is a build on a
+machine without that delay, with a profile of the cold build beside it.
 
 ## 11. Repository layout
 
